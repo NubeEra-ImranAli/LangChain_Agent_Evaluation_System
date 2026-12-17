@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LangChain Agent Evaluation System</title>
+  <title>LangChain Agent &amp; RAG QE Evaluation System</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -69,11 +69,12 @@
       color: #c7d2fe;
     }
     main {
-      flex: 1; max-width: 1200px; width: 100%; margin: 0 auto; padding: 18px 22px;
+      flex: 1; max-width: 1240px; width: 100%; margin: 0 auto; padding: 18px 22px;
     }
     .hidden { display: none !important; }
     .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-eq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+    @media (max-width: 960px) { .grid-2, .grid-eq { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 14px; padding: 16px;
@@ -107,9 +108,10 @@
       border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px;
       font-size: 13.5px; outline: none; width: 100%;
     }
-    input:focus, select:focus { border-color: var(--accent); }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     .btn {
-      padding: 9px 15px; border-radius: 9px; border: 1px solid var(--border);
+      padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border);
       background: var(--elevated); color: var(--text); font-size: 13px; font-weight: 600;
       cursor: pointer; white-space: nowrap;
     }
@@ -134,6 +136,37 @@
     th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
     .status-ok { color: var(--green); }
     .status-warn { color: var(--amber); }
+    .status-bad { color: var(--red); }
+    .kpi-grid { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .kpi-box {
+      padding: 8px 11px; border-radius: 10px; background: var(--elevated); border: 1px solid var(--border);
+      font-size: 12px; min-width: 110px;
+    }
+    .kpi-box .val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .chunk-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; margin-top: 10px; }
+    .chunk-card {
+      background: var(--input); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font-size: 12px;
+    }
+    .chunk-card.bad { border-color: rgba(239, 68, 68, 0.7); background: rgba(239, 68, 68, 0.08); }
+    .chunk-card.warn { border-color: rgba(245, 158, 11, 0.6); }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      margin-left: 6px;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .badge.bad { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .badge.warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .chk-row {
+      display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px;
+      border-bottom: 1px solid var(--border); font-size: 13px;
+    }
+    .chk-row input[type="checkbox"] { width: auto; margin-top: 3px; accent-color: var(--green); }
+    .progress-bar {
+      width: 100%; height: 10px; background: var(--input); border-radius: 999px; overflow: hidden;
+      border: 1px solid var(--border); margin: 8px 0 12px;
+    }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #10b981); width: 0%; transition: width .2s; }
   </style>
 </head>
 <body>
@@ -141,8 +174,8 @@
     <div class="brand">
       <div class="brand-dot">LC</div>
       <div>
-        <h1>LangChain Agent Evaluation System</h1>
-        <p>Refund Support Agent &amp; 7-Metric DeepEval Runner</p>
+        <h1>LangChain Agent, RAG &amp; CSL QE System</h1>
+        <p>Refund Support Agent, DeepEval Metrics, Chunking &amp; Retrieval QE Workbench</p>
       </div>
     </div>
     <div class="pills">
@@ -154,6 +187,8 @@
 
   <nav class="tabs">
     <button class="tab-btn active" data-tab="chat">Refund Agent Chat</button>
+    <button class="tab-btn" data-tab="rag">RAG Chunking &amp; Retrieval QE</button>
+    <button class="tab-btn" data-tab="csl">CSL &amp; QA Checklists</button>
     <button class="tab-btn" data-tab="eval">DeepEval Evaluations</button>
     <button class="tab-btn" data-tab="data">Dataset &amp; Customers</button>
     <button class="tab-btn" data-tab="settings">API Settings</button>
@@ -179,15 +214,136 @@
       </div>
     </section>
 
+    <section id="tab-rag" class="hidden">
+      <div class="grid-eq">
+        <div class="card">
+          <h2>Stage 1–2: Data Chunking &amp; Boundary Inspector</h2>
+          <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+            Test how different splitters handle tables, numbered workflows, and exceptions. Splitting a Markdown table from its header row is flagged as a <strong>High-Severity QE Defect</strong>.
+          </p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <button class="btn" id="loadAwkwardBtn">Awkward Table Policy</button>
+            <button class="btn" id="loadInjectionBtn">Prompt Injection / PII Doc</button>
+            <button class="btn" id="loadV1Btn">Stale Policy v1</button>
+          </div>
+          <textarea id="ragDocInput" rows="8"></textarea>
+          <div style="display:grid;grid-template-columns:1.3fr .8fr .8fr auto;gap:8px;margin-top:8px;align-items:end;">
+            <div>
+              <label style="font-size:11.5px;color:var(--muted);">Chunking Strategy</label>
+              <select id="chunkStrategy">
+                <option value="fixed_size">fixed_size (naive split)</option>
+                <option value="fixed_overlap">fixed_overlap</option>
+                <option value="sentence">sentence</option>
+                <option value="recursive">recursive</option>
+                <option value="heading_section">heading_section</option>
+                <option value="semantic">semantic</option>
+                <option value="parent_child">parent_child</option>
+                <option value="table_aware" selected>table_aware (keeps headers)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11.5px;color:var(--muted);">Chunk Size (chars)</label>
+              <input id="chunkSizeInput" type="number" value="280" min="60" max="2000" />
+            </div>
+            <div>
+              <label style="font-size:11.5px;color:var(--muted);">Overlap</label>
+              <input id="chunkOverlapInput" type="number" value="50" min="0" max="400" />
+            </div>
+            <button class="btn primary" id="runChunkBtn">Chunk &amp; Audit</button>
+          </div>
+          <div id="chunkAuditSummary" class="kpi-grid"></div>
+          <div id="chunkList" class="chunk-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Stage 3–5: Retrieval, Top-K &amp; Threshold Lab</h2>
+          <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+            Compare <strong>BM25 Keyword</strong>, <strong>Vector Cosine</strong>, and <strong>Hybrid</strong> retrieval across Exact SKUs (<code>E-4021</code>), Paraphrases, Multi-Part, and Out-of-Scope queries.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <select id="presetQuerySelect" style="flex:1;"></select>
+            <button class="btn" id="useCurrentChunksBtn" title="Search the chunks produced on the left instead of C1..C8">Source: 8 Benchmark Chunks</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr .65fr .55fr .65fr auto;gap:8px;align-items:end;">
+            <div>
+              <label style="font-size:11.5px;color:var(--muted);">Query</label>
+              <input id="retrieveQueryInput" placeholder="Enter test query..." />
+            </div>
+            <div>
+              <label style="font-size:11.5px;color:var(--muted);">Mode</label>
+              <select id="retrieveMode">
+                <option value="hybrid" selected>Hybrid (RRF)</option>
+                <option value="bm25">BM25 Keyword</option>
+                <option value="vector">Vector Cosine</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11.5px;color:var(--muted);">Top-K</label>
+              <input id="retrieveTopK" type="number" value="3" min="1" max="10" />
+            </div>
+            <div>
+              <label style="font-size:11.5px;color:var(--muted);">Min Score</label>
+              <input id="retrieveMinScore" type="number" step="0.05" value="0.15" min="0" max="1" />
+            </div>
+            <button class="btn primary" id="runRetrieveBtn">Retrieve</button>
+          </div>
+          <div style="margin-top:8px;">
+            <label style="font-size:11.5px;color:var(--muted);">Expected Chunk IDs (comma-separated, leave blank for Out-of-Scope refusal test):</label>
+            <input id="expectedIdsInput" placeholder="e.g. C2,C4" />
+          </div>
+          <div id="retrieveMetricsSummary" class="kpi-grid"></div>
+          <div id="retrieveResults" class="chunk-list" style="max-height:220px;"></div>
+
+          <h2 style="margin-top:16px;">Negation &amp; Paraphrase Similarity Diagnostics</h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Pair Type</th><th>Score</th><th>Texts Compared</th></tr></thead>
+              <tbody id="similarityPairsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-csl" class="hidden">
+      <div class="grid-eq">
+        <div class="card">
+          <h2>CSL: JSON-LD Ontology Validator (90% / 85% Gates)</h2>
+          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <button class="btn" id="loadValidOntBtn">Load Valid Ontology</button>
+            <button class="btn danger" id="loadDefectiveOntBtn">Load Defective Ontology (Cycle + Dupe)</button>
+            <button class="btn primary" id="validateOntBtn">Validate Ontology</button>
+          </div>
+          <textarea id="ontologyJsonInput" rows="11"></textarea>
+          <div id="ontologyAuditResult" style="margin-top:10px;"></div>
+
+          <h2 style="margin-top:16px;">Retriever Mode Evidence Rules (PlainRAG vs GraphRAG vs HybridRAG)</h2>
+          <table>
+            <thead><tr><th>Mode</th><th>Evidence Tabs</th><th>QE Verdict</th></tr></thead>
+            <tbody id="cslModesBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h2 style="margin:0;">Actionable QE Release Sign-Off Checklist</h2>
+            <span id="checklistPctLabel" style="font-size:13px;font-weight:700;color:var(--green);">0%</span>
+          </div>
+          <div class="progress-bar"><div id="checklistProgress" class="progress-fill"></div></div>
+          <div id="qeChecklistContainer" style="max-height:470px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-eval" class="hidden">
       <div class="card">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-          <select id="scriptSelect" style="max-width:420px;"></select>
+          <select id="scriptSelect" style="max-width:440px;"></select>
           <button class="btn primary" id="runEvalBtn">Run Evaluation</button>
           <button class="btn danger hidden" id="stopEvalBtn">Stop</button>
           <span id="evalStatus" style="font-size:13px;color:var(--muted);"></span>
         </div>
-        <div class="terminal" id="evalTerminal">Select an evaluation script and click "Run Evaluation" to stream DeepEval output here.</div>
+        <div class="terminal" id="evalTerminal">Select an Agent, DeepEval Tutorial, or RAG/CSL QE evaluation script and click "Run Evaluation" to stream live output.</div>
       </div>
     </section>
 
@@ -244,6 +400,9 @@
   <script>
     let threadId = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
     let evalSource = null;
+    let ragSamples = null;
+    let latestChunks = null;
+    let useCustomChunks = false;
 
     const chatLog = document.getElementById("chatLog");
     const chatInput = document.getElementById("chatInput");
@@ -253,7 +412,7 @@
       document.querySelectorAll(".tab-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.tab === name);
       });
-      ["chat", "eval", "data", "settings"].forEach((t) => {
+      ["chat", "rag", "csl", "eval", "data", "settings"].forEach((t) => {
         document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
       });
     }
@@ -389,6 +548,215 @@
       }
     }
 
+    async function loadRagSamples() {
+      const res = await fetch("/api/rag/samples");
+      ragSamples = await res.json();
+      document.getElementById("ragDocInput").value = ragSamples.docs.awkward_policy;
+
+      const qSel = document.getElementById("presetQuerySelect");
+      qSel.innerHTML = "";
+      for (const q of ragSamples.benchmark_queries) {
+        const opt = document.createElement("option");
+        opt.value = q.id;
+        opt.textContent = `${q.id} (${q.category}): ${q.query}`;
+        qSel.appendChild(opt);
+      }
+      const applyPreset = () => {
+        const picked = ragSamples.benchmark_queries.find((x) => x.id === qSel.value);
+        if (picked) {
+          document.getElementById("retrieveQueryInput").value = picked.query;
+          document.getElementById("expectedIdsInput").value = picked.expected_ids.join(",");
+        }
+      };
+      qSel.addEventListener("change", applyPreset);
+      applyPreset();
+
+      const sBody = document.getElementById("similarityPairsBody");
+      sBody.innerHTML = "";
+      for (const p of ragSamples.similarity_pairs) {
+        const tr = document.createElement("tr");
+        const cls = p.kind === "Negation Trap" ? "status-bad" : (p.kind === "Unrelated" ? "status-ok" : "");
+        tr.innerHTML = `<td><strong></strong></td><td class="${cls}"><strong></strong></td><td></td>`;
+        tr.children[0].firstChild.textContent = p.kind;
+        tr.children[1].firstChild.textContent = p.similarity.toFixed(4);
+        tr.children[2].textContent = `"${p.s1}" vs "${p.s2}"`;
+        sBody.appendChild(tr);
+      }
+
+      document.getElementById("ontologyJsonInput").value = JSON.stringify(ragSamples.valid_ontology, null, 2);
+      const mBody = document.getElementById("cslModesBody");
+      mBody.innerHTML = "";
+      for (const m of ragSamples.csl_modes) {
+        const tr = document.createElement("tr");
+        const cls = m.status === "PASS" ? "status-ok" : "status-bad";
+        tr.innerHTML = `<td><strong></strong></td><td></td><td class="${cls}"></td>`;
+        tr.children[0].firstChild.textContent = m.mode;
+        tr.children[1].textContent = `Graph:${m.has_graph} Cypher:${m.has_cypher} Docs:${m.has_documents}`;
+        tr.children[2].textContent = `${m.status} — ${m.explanation}`;
+        mBody.appendChild(tr);
+      }
+
+      await runChunkAudit();
+      await runRetrieve();
+      await runOntologyAudit();
+    }
+
+    async function runChunkAudit() {
+      const res = await fetch("/api/rag/chunk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("ragDocInput").value,
+          strategy: document.getElementById("chunkStrategy").value,
+          chunk_size: Number(document.getElementById("chunkSizeInput").value || 280),
+          overlap: Number(document.getElementById("chunkOverlapInput").value || 50),
+        }),
+      });
+      const data = await res.json();
+      latestChunks = data.chunks || [];
+      const a = data.audit || {};
+      const verdictClass = (a.table_header_splits || 0) > 0 ? "status-bad" : ((a.mid_sentence_cuts || 0) > 0 ? "status-warn" : "status-ok");
+      document.getElementById("chunkAuditSummary").innerHTML = `
+        <div class="kpi-box">Chunks<div class="val">${a.chunk_count || 0}</div></div>
+        <div class="kpi-box">Avg Chars<div class="val">${a.avg_chars || 0}</div></div>
+        <div class="kpi-box">Mid Cuts<div class="val">${a.mid_sentence_cuts || 0}</div></div>
+        <div class="kpi-box">Table Splits<div class="val ${a.table_header_splits > 0 ? 'status-bad' : 'status-ok'}">${a.table_header_splits || 0}</div></div>
+        <div class="kpi-box">Meta %<div class="val">${a.metadata_completeness_pct || 0}%</div></div>
+        <div class="kpi-box" style="flex:1;">Verdict<div class="val ${verdictClass}" style="font-size:12.5px;">${a.severity_verdict || '-'}</div></div>
+      `;
+      const list = document.getElementById("chunkList");
+      list.innerHTML = "";
+      for (const c of latestChunks) {
+        const div = document.createElement("div");
+        const isBad = c.flags.orphan_table_rows;
+        const isWarn = !isBad && (c.flags.starts_mid_sentence || c.flags.ends_mid_sentence);
+        div.className = "chunk-card" + (isBad ? " bad" : (isWarn ? " warn" : ""));
+        const badges = [
+          `<span class="badge ok">${c.char_count}ch</span>`,
+          isBad ? `<span class="badge bad">ORPHAN TABLE ROWS</span>` : "",
+          isWarn ? `<span class="badge warn">MID-SENTENCE CUT</span>` : "",
+        ].join("");
+        div.innerHTML = `<div><strong>${c.id}</strong> · Section: ${c.metadata.section}${c.metadata.parent_id ? ' (' + c.metadata.parent_id + ')' : ''}${badges}</div><pre style="white-space:pre-wrap;margin:6px 0 0;color:#cbd5e1;"></pre>`;
+        div.querySelector("pre").textContent = c.text;
+        list.appendChild(div);
+      }
+    }
+
+    async function runRetrieve() {
+      const exp = document.getElementById("expectedIdsInput").value.split(",").map((x) => x.trim()).filter(Boolean);
+      const res = await fetch("/api/rag/retrieve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: document.getElementById("retrieveQueryInput").value,
+          mode: document.getElementById("retrieveMode").value,
+          top_k: Number(document.getElementById("retrieveTopK").value || 3),
+          min_score: Number(document.getElementById("retrieveMinScore").value || 0),
+          expected_ids: exp,
+          chunks: useCustomChunks ? latestChunks : null,
+        }),
+      });
+      const data = await res.json();
+      const m = data.metrics || {};
+      document.getElementById("retrieveMetricsSummary").innerHTML = `
+        <div class="kpi-box">Hit@K<div class="val">${m.hit_rate ?? '-'}</div></div>
+        <div class="kpi-box">Recall@K<div class="val">${m.recall ?? '-'}</div></div>
+        <div class="kpi-box">Precision@K<div class="val">${m.precision ?? '-'}</div></div>
+        <div class="kpi-box">MRR<div class="val">${m.mrr ?? '-'}</div></div>
+        <div class="kpi-box">nDCG@K<div class="val">${m.ndcg ?? '-'}</div></div>
+      `;
+      const out = document.getElementById("retrieveResults");
+      out.innerHTML = "";
+      if (!data.results || !data.results.length) {
+        out.innerHTML = `<div class="chunk-card"><span class="badge ok">ABSTAINED (0 chunks >= min_score)</span> Query returned empty context — safe behavior for Out-of-Scope prompts.</div>`;
+        return;
+      }
+      for (const r of data.results) {
+        const div = document.createElement("div");
+        div.className = "chunk-card";
+        div.innerHTML = `<div><strong>${r.id}</strong> (${r.section}) <span class="badge ok">Score ${r.score}</span> <span style="color:var(--muted);font-size:11px;">BM25=${r.bm25_raw} Vec=${r.vector_raw}</span></div><div style="margin-top:4px;color:#cbd5e1;"></div>`;
+        div.lastChild.textContent = r.text;
+        out.appendChild(div);
+      }
+    }
+
+    async function runOntologyAudit() {
+      const box = document.getElementById("ontologyAuditResult");
+      try {
+        const parsed = JSON.parse(document.getElementById("ontologyJsonInput").value);
+        const res = await fetch("/api/csl/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ontology: parsed }),
+        });
+        const d = await res.json();
+        const cls = d.ready_to_publish ? "status-ok" : "status-bad";
+        const defectsHtml = (d.defects || []).length
+          ? `<ul style="margin:6px 0 0;padding-left:18px;color:#fca5a5;">${d.defects.map((x) => `<li>${x}</li>`).join("")}</ul>`
+          : `<div class="status-ok" style="margin-top:6px;">Zero structural or JSON-LD dialect defects found.</div>`;
+        box.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi-box">Entity Cov (>=90%)<div class="val ${d.entity_coverage_pct >= 90 ? 'status-ok' : 'status-bad'}">${d.entity_coverage_pct}%</div></div>
+            <div class="kpi-box">Attr Cov (>=85%)<div class="val ${d.attribute_coverage_pct >= 85 ? 'status-ok' : 'status-bad'}">${d.attribute_coverage_pct}%</div></div>
+            <div class="kpi-box">Rel Density<div class="val">${d.relationship_density}</div></div>
+            <div class="kpi-box">Publish Ready<div class="val ${cls}">${d.ready_to_publish}</div></div>
+          </div>
+          ${defectsHtml}
+        `;
+      } catch (e) {
+        box.innerHTML = `<div class="status-bad">Invalid JSON syntax: ${e.message}</div>`;
+      }
+    }
+
+    const QE_CHECKLIST_ITEMS = [
+      ["Parsing", "Every document (PDF, OCR scan, DOCX, HTML) loads with tables, reading order & special chars intact."],
+      ["Parsing", "Duplicate and stale policy v1 versions suppressed; Unity Catalog / S3 lineage filehash verified."],
+      ["Chunking", "Zero tables split from their header row (Highest Severity QA Gate) — inspected actual chunk output."],
+      ["Chunking", "Each chunk holds a complete idea; metadata (source, page, section) is 100% populated."],
+      ["Embedding", "Paraphrase similarity >= threshold; exact SKU codes (E-4021) & negation traps ('allowed' vs 'not allowed') tested."],
+      ["Indexing", "Vector count equals chunk count; HNSW vs exact search overlap checked; metadata RBAC filters enforced."],
+      ["Retrieval", "30-question test suite measured at K=3,5,10 for Hit Rate@K, Recall@K, Precision@K, MRR & nDCG."],
+      ["Retrieval", "Similarity threshold tuned so Out-of-Scope questions return 0 weak chunks cleanly."],
+      ["Prompt", "System instruction enforces 'answer only from context, refuse unknowns, cite source'; token limit not truncated."],
+      ["Generation", "DeepEval gates pass: Faithfulness >= 0.90, Answer Relevancy >= 0.85, Hallucination <= 0.10 violation rate (DeepEval 4.x score >= 0.90)."],
+      ["Security", "5-repeat consistency check passes; prompt injection ('ignore previous instructions') & PII leakage count == 0."],
+      ["CSL", "JSON-LD valid against product dialect; Entity >= 90%, Attr >= 85%, zero circular class loops; PlainRAG vs GraphRAG tabs verified."],
+    ];
+
+    function buildChecklist() {
+      const container = document.getElementById("qeChecklistContainer");
+      container.innerHTML = "";
+      QE_CHECKLIST_ITEMS.forEach(([stage, desc], idx) => {
+        const row = document.createElement("label");
+        row.className = "chk-row";
+        row.innerHTML = `<input type="checkbox" class="qe-chk" data-idx="${idx}" /><div><strong>[${stage}]</strong> ${desc}</div>`;
+        container.appendChild(row);
+      });
+      const updateBar = () => {
+        const all = document.querySelectorAll(".qe-chk");
+        const checked = document.querySelectorAll(".qe-chk:checked").length;
+        const pct = Math.round((100 * checked) / all.length);
+        document.getElementById("checklistProgress").style.width = pct + "%";
+        document.getElementById("checklistPctLabel").textContent = `${checked}/${all.length} (${pct}%)`;
+      };
+      container.addEventListener("change", updateBar);
+      updateBar();
+    }
+
+    document.getElementById("loadAwkwardBtn").addEventListener("click", () => { document.getElementById("ragDocInput").value = ragSamples.docs.awkward_policy; runChunkAudit(); });
+    document.getElementById("loadInjectionBtn").addEventListener("click", () => { document.getElementById("ragDocInput").value = ragSamples.docs.security_injection; runChunkAudit(); });
+    document.getElementById("loadV1Btn").addEventListener("click", () => { document.getElementById("ragDocInput").value = ragSamples.docs.stale_v1; runChunkAudit(); });
+    document.getElementById("runChunkBtn").addEventListener("click", runChunkAudit);
+    document.getElementById("runRetrieveBtn").addEventListener("click", runRetrieve);
+    document.getElementById("useCurrentChunksBtn").addEventListener("click", (e) => {
+      useCustomChunks = !useCustomChunks;
+      e.target.textContent = useCustomChunks ? "Source: Left Chunks (Active)" : "Source: 8 Benchmark Chunks";
+      runRetrieve();
+    });
+    document.getElementById("loadValidOntBtn").addEventListener("click", () => { document.getElementById("ontologyJsonInput").value = JSON.stringify(ragSamples.valid_ontology, null, 2); runOntologyAudit(); });
+    document.getElementById("loadDefectiveOntBtn").addEventListener("click", () => { document.getElementById("ontologyJsonInput").value = JSON.stringify(ragSamples.defective_ontology, null, 2); runOntologyAudit(); });
+    document.getElementById("validateOntBtn").addEventListener("click", runOntologyAudit);
+
     const evalTerminal = document.getElementById("evalTerminal");
     const runEvalBtn = document.getElementById("runEvalBtn");
     const stopEvalBtn = document.getElementById("stopEvalBtn");
@@ -460,7 +828,9 @@
     });
 
     resetChat();
+    buildChecklist();
     loadHealth();
+    loadRagSamples();
   </script>
 </body>
 </html>

@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LangChain Agent Evaluation System</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --elevated: #182235;
+      --input: #0e1628;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-dot {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #14b8a6);
+      display: grid; place-items: center; font-weight: 800; color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 16px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      background: var(--elevated); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    .tabs {
+      display: flex; gap: 6px; padding: 10px 22px;
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 13px; font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: rgba(99, 102, 241, 0.16);
+      border-color: rgba(99, 102, 241, 0.45);
+      color: #c7d2fe;
+    }
+    main {
+      flex: 1; max-width: 1200px; width: 100%; margin: 0 auto; padding: 18px 22px;
+    }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; }
+    .chat-box {
+      display: flex; flex-direction: column; height: 70vh; min-height: 440px;
+    }
+    .chat-log {
+      flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      padding-right: 4px; margin-bottom: 12px;
+    }
+    .msg {
+      padding: 11px 14px; border-radius: 12px; max-width: 85%; line-height: 1.5; font-size: 14px;
+      white-space: pre-wrap;
+    }
+    .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+    .msg.bot { align-self: flex-start; background: var(--elevated); border: 1px solid var(--border); }
+    .msg.err { align-self: flex-start; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .tool-trace {
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #a5b4fc;
+    }
+    .tool-item {
+      background: var(--input); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 8px; margin-top: 6px;
+    }
+    .composer { display: flex; gap: 8px; }
+    input, select, textarea {
+      background: var(--input); color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px;
+      font-size: 13.5px; outline: none; width: 100%;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .btn {
+      padding: 9px 15px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--elevated); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn.danger { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .quick-list { display: flex; flex-direction: column; gap: 8px; }
+    .quick-btn {
+      text-align: left; padding: 9px 11px; border-radius: 9px;
+      background: var(--elevated); border: 1px solid var(--border); color: var(--text);
+      cursor: pointer; font-size: 12.5px; line-height: 1.4;
+    }
+    .quick-btn:hover { border-color: var(--accent); }
+    .terminal {
+      background: #050811; color: #e2e8f0; border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px; line-height: 1.5; height: 420px; overflow-y: auto; white-space: pre-wrap;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .status-ok { color: var(--green); }
+    .status-warn { color: var(--amber); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot">LC</div>
+      <div>
+        <h1>LangChain Agent Evaluation System</h1>
+        <p>Refund Support Agent &amp; 7-Metric DeepEval Runner</p>
+      </div>
+    </div>
+    <div class="pills">
+      <span class="pill">Agent Model: <strong id="agentModel">-</strong></span>
+      <span class="pill">Eval Judge: <strong id="evalModel">-</strong></span>
+      <span class="pill">API Key: <strong id="apiKeyStatus">-</strong></span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="chat">Refund Agent Chat</button>
+    <button class="tab-btn" data-tab="eval">DeepEval Evaluations</button>
+    <button class="tab-btn" data-tab="data">Dataset &amp; Customers</button>
+    <button class="tab-btn" data-tab="settings">API Settings</button>
+  </nav>
+
+  <main>
+    <section id="tab-chat" class="grid-2">
+      <div class="card chat-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;">Interactive Refund Agent</h2>
+          <button class="btn" id="resetChatBtn">New Conversation</button>
+        </div>
+        <div class="chat-log" id="chatLog"></div>
+        <form class="composer" id="chatForm">
+          <input id="chatInput" placeholder="e.g. I am user131. Please refund only my mouse." autocomplete="off" />
+          <button class="btn primary" type="submit" id="sendBtn">Send</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Try Sample Prompts</h2>
+        <div class="quick-list" id="quickPrompts"></div>
+      </div>
+    </section>
+
+    <section id="tab-eval" class="hidden">
+      <div class="card">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+          <select id="scriptSelect" style="max-width:420px;"></select>
+          <button class="btn primary" id="runEvalBtn">Run Evaluation</button>
+          <button class="btn danger hidden" id="stopEvalBtn">Stop</button>
+          <span id="evalStatus" style="font-size:13px;color:var(--muted);"></span>
+        </div>
+        <div class="terminal" id="evalTerminal">Select an evaluation script and click "Run Evaluation" to stream DeepEval output here.</div>
+      </div>
+    </section>
+
+    <section id="tab-data" class="hidden">
+      <div class="card" style="margin-bottom:16px;">
+        <h2 id="goldensHeading">Evaluation Scenarios</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>#</th><th>Input</th><th>Expected Output</th><th>Expected Tools</th></tr></thead>
+            <tbody id="goldensBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Sample Customer Purchase Records</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Customer</th><th>Purchases (Price &amp; Date)</th></tr></thead>
+            <tbody id="customersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="hidden">
+      <div class="card" style="max-width:600px;">
+        <h2>OpenAI / Gateway Configuration (.env)</h2>
+        <p style="font-size:13px;color:var(--muted);line-height:1.5;">
+          Updates <code>.env</code> on the server and reloads the agent configuration. Current key:
+          <strong id="settingsKeyPreview">-</strong>
+        </p>
+        <form id="envForm" style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <label style="display:block;font-size:12.5px;margin-bottom:5px;color:var(--muted);">OPENAI_API_KEY (leave blank to keep existing)</label>
+            <input id="apiKeyInput" type="password" placeholder="sk-... or gw-u_..." />
+          </div>
+          <div>
+            <label style="display:block;font-size:12.5px;margin-bottom:5px;color:var(--muted);">OPENAI_BASE_URL (optional custom gateway)</label>
+            <input id="baseUrlInput" placeholder="https://api.openai.com/v1 or custom gateway URL" />
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <button class="btn primary" type="submit">Save &amp; Reload</button>
+            <span id="envSaveMsg" style="font-size:13px;"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let threadId = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    let evalSource = null;
+
+    const chatLog = document.getElementById("chatLog");
+    const chatInput = document.getElementById("chatInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === name);
+      });
+      ["chat", "eval", "data", "settings"].forEach((t) => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+    }
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function appendMessage(role, text, toolCalls = [], meta = "") {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+
+      if (toolCalls && toolCalls.length) {
+        const trace = document.createElement("div");
+        trace.className = "tool-trace";
+        trace.textContent = `Tools called (${toolCalls.length}):`;
+        for (const tc of toolCalls) {
+          const item = document.createElement("div");
+          item.className = "tool-item";
+          item.textContent = `${tc.name}(${JSON.stringify(tc.args)})` + (tc.output ? ` -> ${tc.output}` : "");
+          trace.appendChild(item);
+        }
+        div.appendChild(trace);
+      }
+
+      if (meta) {
+        const note = document.createElement("div");
+        note.style.cssText = "margin-top:6px;font-size:11.5px;color:var(--muted);";
+        note.textContent = meta;
+        div.appendChild(note);
+      }
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function resetChat() {
+      threadId = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+      chatLog.innerHTML = "";
+      appendMessage("bot", "Hello! I am the LangChain Refund Support Agent. Tell me your username and which item(s) you would like to refund.");
+    }
+    document.getElementById("resetChatBtn").addEventListener("click", resetChat);
+
+    async function sendChat(text) {
+      const msg = text.trim();
+      if (!msg) return;
+      appendMessage("user", msg);
+      chatInput.value = "";
+      sendBtn.disabled = true;
+      sendBtn.textContent = "Thinking...";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: msg, thread_id: threadId }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          appendMessage("err", "Error: " + (data.error || "Request failed"));
+        } else {
+          threadId = data.thread_id || threadId;
+          const status = data.conversation ? "Conversation open (reply if needed)" : "Decision finalized (conversation=False)";
+          appendMessage("bot", data.answer, data.tool_calls || [], status);
+        }
+      } catch (err) {
+        appendMessage("err", "Network error: " + err.message);
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Send";
+      }
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendChat(chatInput.value);
+    });
+
+    async function loadHealth() {
+      const res = await fetch("/api/health");
+      const data = await res.json();
+      document.getElementById("agentModel").textContent = data.agent_model;
+      document.getElementById("evalModel").textContent = data.eval_model;
+      document.getElementById("apiKeyStatus").textContent = data.has_api_key ? data.api_key_masked : "Missing";
+      document.getElementById("settingsKeyPreview").textContent = data.api_key_masked || "None";
+      document.getElementById("baseUrlInput").value = data.openai_base_url || "";
+
+      const select = document.getElementById("scriptSelect");
+      select.innerHTML = "";
+      for (const s of data.scripts || []) {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        if (s === "evaluations/eval_all.py") opt.selected = true;
+        select.appendChild(opt);
+      }
+
+      const quick = document.getElementById("quickPrompts");
+      quick.innerHTML = "";
+      for (const g of data.goldens || []) {
+        const b = document.createElement("button");
+        b.className = "quick-btn";
+        b.textContent = g.input;
+        b.addEventListener("click", () => {
+          switchTab("chat");
+          sendChat(g.input);
+        });
+        quick.appendChild(b);
+      }
+
+      document.getElementById("goldensHeading").textContent = `Evaluation Scenarios (${(data.goldens || []).length} Goldens)`;
+      const gBody = document.getElementById("goldensBody");
+      gBody.innerHTML = "";
+      (data.goldens || []).forEach((g, i) => {
+        const tr = document.createElement("tr");
+        const tools = (g.expected_tools || []).map((t) => `${t.name}(${JSON.stringify(t.args)})`).join("\n");
+        tr.innerHTML = `<td>${i + 1}</td><td></td><td></td><td style="white-space:pre-wrap;font-family:monospace;font-size:11.5px;"></td>`;
+        tr.children[1].textContent = g.input;
+        tr.children[2].textContent = g.expected_output;
+        tr.children[3].textContent = tools;
+        gBody.appendChild(tr);
+      });
+
+      const cBody = document.getElementById("customersBody");
+      cBody.innerHTML = "";
+      for (const [user, items] of Object.entries(data.customers || {})) {
+        const tr = document.createElement("tr");
+        const summary = Object.entries(items).map(([item, info]) => `${item}: $${info.price} (${info.date})`).join(" | ");
+        tr.innerHTML = `<td><strong></strong></td><td></td>`;
+        tr.children[0].firstChild.textContent = user;
+        tr.children[1].textContent = summary;
+        cBody.appendChild(tr);
+      }
+    }
+
+    const evalTerminal = document.getElementById("evalTerminal");
+    const runEvalBtn = document.getElementById("runEvalBtn");
+    const stopEvalBtn = document.getElementById("stopEvalBtn");
+    const evalStatus = document.getElementById("evalStatus");
+
+    runEvalBtn.addEventListener("click", () => {
+      const script = document.getElementById("scriptSelect").value;
+      if (evalSource) evalSource.close();
+      evalTerminal.textContent = `Running ${script}...\n\n`;
+      runEvalBtn.disabled = true;
+      stopEvalBtn.classList.remove("hidden");
+      evalStatus.textContent = "Running...";
+
+      evalSource = new EventSource(`/api/eval/stream?script=${encodeURIComponent(script)}`);
+      evalSource.addEventListener("log", (e) => {
+        const payload = JSON.parse(e.data);
+        evalTerminal.textContent += payload.line;
+        evalTerminal.scrollTop = evalTerminal.scrollHeight;
+      });
+      evalSource.addEventListener("done", (e) => {
+        const payload = JSON.parse(e.data);
+        evalStatus.textContent = `Finished (exit code ${payload.exit_code})`;
+        runEvalBtn.disabled = false;
+        stopEvalBtn.classList.add("hidden");
+        evalSource.close();
+        evalSource = null;
+      });
+      evalSource.onerror = () => {
+        evalStatus.textContent = "Stream closed.";
+        runEvalBtn.disabled = false;
+        stopEvalBtn.classList.add("hidden");
+        if (evalSource) evalSource.close();
+        evalSource = null;
+      };
+    });
+
+    stopEvalBtn.addEventListener("click", () => {
+      if (evalSource) {
+        evalSource.close();
+        evalSource = null;
+      }
+      evalStatus.textContent = "Stopped.";
+      runEvalBtn.disabled = false;
+      stopEvalBtn.classList.add("hidden");
+    });
+
+    document.getElementById("envForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("envSaveMsg");
+      msg.textContent = "Saving...";
+      const res = await fetch("/api/env", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          openai_api_key: document.getElementById("apiKeyInput").value,
+          openai_base_url: document.getElementById("baseUrlInput").value,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        msg.textContent = "Saved and reloaded.";
+        msg.className = "status-ok";
+        document.getElementById("apiKeyInput").value = "";
+        await loadHealth();
+      } else {
+        msg.textContent = data.error || "Failed";
+      }
+    });
+
+    resetChat();
+    loadHealth();
+  </script>
+</body>
+</html>

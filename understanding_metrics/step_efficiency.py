@@ -1,3 +1,4 @@
+import os
 from langchain.agents import create_agent
 from deepeval.integrations.langchain import CallbackHandler
 from deepeval.dataset import EvaluationDataset, Golden
@@ -11,7 +12,7 @@ def multiply(a: int, b: int) -> int:
     return a * b
 
 agent = create_agent(
-    model="openai:gpt-4o-mini",
+    model=f"openai:{os.getenv('OPENAI_MODEL', 'auto')}",
     tools=[multiply],
     system_prompt="Be concise.",
 )
@@ -22,7 +23,7 @@ dataset = EvaluationDataset(goldens=[
     Golden(input="What is 7 multiplied by 9?"),
 ])
 
-metrics = [StepEfficiencyMetric()]
+metrics = [StepEfficiencyMetric(model=os.getenv("OPENAI_MODEL", "auto"))]
 
 
 # The `TaskCompletionMetric` is passed into the `evals_iterator`.

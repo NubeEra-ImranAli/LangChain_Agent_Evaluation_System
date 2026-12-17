@@ -1,3 +1,4 @@
+import os
 
 from dotenv import load_dotenv
 from langchain.agents import create_agent
@@ -31,7 +32,7 @@ def multiply(a: int, b: int) -> int:
 
 
 agent = create_agent(
-    model="openai:gpt-4",
+    model=f"openai:{os.getenv('OPENAI_MODEL', 'auto')}",
     tools=[multiply],
     system_prompt="Be concise. Use tools for any math questions.",
 )
@@ -71,16 +72,16 @@ dataset = EvaluationDataset(
 # 3. Four trace-based metrics
 trace_metrics = [
     TaskCompletionMetric(
-        threshold=0.7, model="gpt-4o"
+        threshold=0.7, model=os.getenv("OPENAI_MODEL", "auto")
     ),
     StepEfficiencyMetric(
-        threshold=0.7, model="gpt-4o"
+        threshold=0.7, model=os.getenv("OPENAI_MODEL", "auto")
     ),
     PlanAdherenceMetric(
-        threshold=0.7, model="gpt-4o"
+        threshold=0.7, model=os.getenv("OPENAI_MODEL", "auto")
     ),
     PlanQualityMetric(
-        threshold=0.7, model="gpt-4o"
+        threshold=0.7, model=os.getenv("OPENAI_MODEL", "auto")
     ),
 ]
 
@@ -135,7 +136,7 @@ for golden in dataset.evals_iterator(metrics=trace_metrics):
 single_turn_metrics = [
     ArgumentCorrectnessMetric(
         threshold=0.8,
-        model="gpt-4o",
+        model=os.getenv("OPENAI_MODEL", "auto"),
         include_reason=True,
     ),
 
@@ -162,7 +163,7 @@ single_turn_metrics = [
             "Give full credit only if the numerical values match.",
         ],
         threshold=0.8,
-        model="gpt-4o",
+        model=os.getenv("OPENAI_MODEL", "auto"),
         include_reason=True,
     ),
 ]

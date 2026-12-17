@@ -1,3 +1,4 @@
+import os
 
 from langchain.agents import create_agent
 from deepeval import evaluate
@@ -19,7 +20,7 @@ def multiply(a: int, b: int) -> int:
 
 # Step 3: Create LangChain agent
 agent = create_agent(
-    model="openai:gpt-4",
+    model=f"openai:{os.getenv('OPENAI_MODEL', 'auto')}",
     tools=[multiply],
     system_prompt="Be concise. Use tools for any math questions.",
 )
@@ -89,7 +90,7 @@ metric = GEval(
         "numerical answer is correct.",
     ],
     threshold=0.8,
-    model="gpt-4o",
+    model=os.getenv("OPENAI_MODEL", "auto"),
     verbose_mode=True,
 )
 

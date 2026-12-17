@@ -225,8 +225,12 @@
             <input id="apiKeyInput" type="password" placeholder="sk-... or gw-u_..." />
           </div>
           <div>
-            <label style="display:block;font-size:12.5px;margin-bottom:5px;color:var(--muted);">OPENAI_BASE_URL (optional custom gateway)</label>
-            <input id="baseUrlInput" placeholder="https://api.openai.com/v1 or custom gateway URL" />
+            <label style="display:block;font-size:12.5px;margin-bottom:5px;color:var(--muted);">OPENAI_BASE_URL (gateway endpoint)</label>
+            <input id="baseUrlInput" placeholder="https://apigw.nubeera.com/v1" />
+          </div>
+          <div>
+            <label style="display:block;font-size:12.5px;margin-bottom:5px;color:var(--muted);">OPENAI_MODEL</label>
+            <input id="modelInput" placeholder="auto" />
           </div>
           <div style="display:flex;gap:10px;align-items:center;">
             <button class="btn primary" type="submit">Save &amp; Reload</button>
@@ -335,6 +339,7 @@
       document.getElementById("apiKeyStatus").textContent = data.has_api_key ? data.api_key_masked : "Missing";
       document.getElementById("settingsKeyPreview").textContent = data.api_key_masked || "None";
       document.getElementById("baseUrlInput").value = data.openai_base_url || "";
+      document.getElementById("modelInput").value = data.openai_model || "auto";
 
       const select = document.getElementById("scriptSelect");
       select.innerHTML = "";
@@ -440,6 +445,7 @@
         body: JSON.stringify({
           openai_api_key: document.getElementById("apiKeyInput").value,
           openai_base_url: document.getElementById("baseUrlInput").value,
+          openai_model: document.getElementById("modelInput").value,
         }),
       });
       const data = await res.json();

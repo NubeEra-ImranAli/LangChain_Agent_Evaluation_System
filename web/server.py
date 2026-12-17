@@ -33,7 +33,7 @@ import models as models_module  # noqa: E402
 from data import users_data  # noqa: E402
 from dataset import dataset as eval_dataset  # noqa: E402
 from langchain.messages import HumanMessage  # noqa: E402
-from model import eval_model  # noqa: E402
+import model as eval_model_module  # noqa: E402
 
 AGENT_LOCK = asyncio.Lock()
 ALLOWED_SCRIPTS: dict[str, Path] = {}
@@ -92,14 +92,16 @@ async def handle_health(_request: web.Request) -> web.Response:
     env_vals = dotenv_values(ENV_PATH) if ENV_PATH.exists() else {}
     api_key = env_vals.get("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY", "")
     base_url = env_vals.get("OPENAI_BASE_URL") or os.getenv("OPENAI_BASE_URL", "")
+    model_name = env_vals.get("OPENAI_MODEL") or os.getenv("OPENAI_MODEL", "auto")
     return web.json_response(
         {
             "status": "ok",
             "agent_model": getattr(models_module.model, "model_name", "unknown"),
-            "eval_model": eval_model,
+            "eval_model": eval_model_module.eval_model,
             "has_api_key": bool(api_key),
             "api_key_masked": _mask_secret(api_key),
             "openai_base_url": base_url,
+            "openai_model": model_name,
             "scripts": list(ALLOWED_SCRIPTS.keys()),
             "customers": users_data,
             "goldens": [
@@ -239,6 +241,10 @@ async def handle_update_env(request: web.Request) -> web.Response:
         else:
             current.pop("OPENAI_BASE_URL", None)
             os.environ.pop("OPENAI_BASE_URL", None)
+    if "openai_model" in body:
+        val = str(body["openai_model"]).strip() or "auto"
+        current["OPENAI_MODEL"] = val
+        os.environ["OPENAI_MODEL"] = val
 
     lines = [f'{k}="{v}"\n' for k, v in current.items() if v is not None]
     ENV_PATH.write_text("".join(lines), encoding="utf-8")
@@ -248,12 +254,14 @@ async def handle_update_env(request: web.Request) -> web.Response:
     async with AGENT_LOCK:
         importlib.reload(models_module)
         importlib.reload(agent_module)
+        importlib.reload(eval_model_module)
 
     return web.json_response(
         {
             "saved": True,
             "api_key_masked": _mask_secret(current.get("OPENAI_API_KEY", "")),
             "openai_base_url": current.get("OPENAI_BASE_URL", ""),
+            "openai_model": current.get("OPENAI_MODEL", "auto"),
         }
     )
 

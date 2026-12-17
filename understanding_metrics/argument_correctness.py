@@ -1,3 +1,4 @@
+import os
 
 from langchain.agents import create_agent
 from deepeval import evaluate
@@ -17,7 +18,7 @@ def multiply(a: int, b: int) -> int:
 
 # Step 2: Create LangChain agent
 agent = create_agent(
-    model="openai:gpt-4",
+    model=f"openai:{os.getenv('OPENAI_MODEL', 'auto')}",
     tools=[multiply],
     system_prompt="Be concise. Use tools for any math questions.",
 )
@@ -79,7 +80,7 @@ for golden in dataset.goldens:
 # Step 5: Configure Argument Correctness metric
 metric = ArgumentCorrectnessMetric(
     threshold=1.0,
-    model="gpt-4o",
+    model=os.getenv("OPENAI_MODEL", "auto"),
     include_reason=True,
     verbose_mode=True,
 )

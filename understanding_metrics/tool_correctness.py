@@ -1,3 +1,4 @@
+import os
 
 from langchain.agents import create_agent
 from deepeval import evaluate
@@ -21,7 +22,7 @@ def multiply(a: int, b: int) -> int:
 
 # Step 2: Create agent
 agent = create_agent(
-    model="openai:gpt-4",
+    model=f"openai:{os.getenv('OPENAI_MODEL', 'auto')}",
     tools=[multiply],
     system_prompt="Be concise. Use tools for any math questions.",
 )

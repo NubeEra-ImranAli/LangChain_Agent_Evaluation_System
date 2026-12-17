@@ -1,0 +1,41 @@
+"""Chapter registry for the modular LangChain Agent Evaluation System training manual."""
+
+from chapters import (
+    ch01_foundations,
+    ch02_environment,
+    ch03_langchain_agent,
+    ch04_tools_and_data,
+    ch05_eval_foundations,
+    ch06_trace_metrics,
+    ch07_output_metrics,
+    ch08_eval_all_pipeline,
+    ch09_web_ui_and_api,
+    ch10_gateway_and_cloud,
+    ch11_labs_and_scenarios,
+    ch12_troubleshooting_faq,
+    ch13_appendix_eval_sources,
+    ch14_appendix_web_and_metrics_sources,
+    ch15_trainer_facilitation_and_capstone,
+    ch16_appendix_manual_builder_and_workbook,
+    ch17_appendix_tutorials_traces_and_glossary,
+)
+
+CHAPTER_BUILDERS = [
+    ch01_foundations.build_chapter,
+    ch02_environment.build_chapter,
+    ch03_langchain_agent.build_chapter,
+    ch04_tools_and_data.build_chapter,
+    ch05_eval_foundations.build_chapter,
+    ch06_trace_metrics.build_chapter,
+    ch07_output_metrics.build_chapter,
+    ch08_eval_all_pipeline.build_chapter,
+    ch09_web_ui_and_api.build_chapter,
+    ch10_gateway_and_cloud.build_chapter,
+    ch11_labs_and_scenarios.build_chapter,
+    ch12_troubleshooting_faq.build_chapter,
+    ch13_appendix_eval_sources.build_chapter,
+    ch14_appendix_web_and_metrics_sources.build_chapter,
+    ch15_trainer_facilitation_and_capstone.build_chapter,
+    ch16_appendix_manual_builder_and_workbook.build_chapter,
+    ch17_appendix_tutorials_traces_and_glossary.build_chapter,
+]

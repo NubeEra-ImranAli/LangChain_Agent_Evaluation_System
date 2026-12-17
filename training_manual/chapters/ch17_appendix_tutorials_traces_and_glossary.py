@@ -71,38 +71,40 @@ def build_chapter(styles: dict, assets_dir: Path) -> list:
 
     story.append(
         code_block(
-            "Scenario A Trace — Eligible Partial Refund (user123: book + pen -> $30)",
-            '''[0] HumanMessage(content="Hi, I'm user123. I'd like to return my book and pen.")
+            "Scenario A Trace — Eligible Refund (user123: book + pen -> $30)",
+            '''[0] HumanMessage(content="I am user123, I would like a refund for the book and the pen")
 [1] AIMessage(
       content="",
       tool_calls=[
-        {"id": "call_01", "name": "get_user_purchase_history", "args": {"username": "user123"}},
+        {"id": "call_01", "name": "get_user_purchase_history", "args": {"user": "user123"}},
         {"id": "call_02", "name": "get_today_date", "args": {}}
       ]
     )
-[2] ToolMessage(tool_call_id="call_01", name="get_user_purchase_history", content="[... book ($23, 5d ago), pen ($7, 10d ago) ...]")
+[2] ToolMessage(tool_call_id="call_01", name="get_user_purchase_history",
+                content='{"book": {"price": 23, "date": "2026-10-5"}, "pen": {"price": 7, "date": "2026-10-3"}}')
 [3] ToolMessage(tool_call_id="call_02", name="get_today_date", content="2026-10-15")
 [4] AIMessage(
       content="",
       tool_calls=[
-        {"id": "call_03", "name": "calculate_total_refund_amount", "args": {"prices": [23.0, 7.0]}}
+        {"id": "call_03", "name": "calculate_right_refund",
+         "args": {"user": "user123", "items": [{"name": "book"}, {"name": "pen"}]}}
       ]
     )
-[5] ToolMessage(tool_call_id="call_03", name="calculate_total_refund_amount", content="30.0")
+[5] ToolMessage(tool_call_id="call_03", name="calculate_right_refund", content="the value of the refund is: 30")
 [6] AIMessage(
       content="",
       tool_calls=[
         {"id": "call_04", "name": "issue_refund_ticket",
-         "args": {"username": "user123", "items": ["book", "pen"], "total_refund_amount": 30.0}}
+         "args": {"user": "user123", "refund_amount": 30}}
       ]
     )
 [7] ToolMessage(tool_call_id="call_04", name="issue_refund_ticket",
-                content="Refund ticket REF-88219 issued for user123 items=['book', 'pen'] total=$30.0")
+                content="a refund ticket has been issued successfully with the amount of 30")
 [8] AIMessage(
-      content='{"answer": "Your return for book and pen ($30.00 total) is approved. Ticket REF-88219 issued.", "conversation": false}'
+      content='{"answer": "A refund ticket for 30$ has been issued successfully", "conversation": false}'
     )
 structured_response: Answer(
-    answer="Your return for book and pen ($30.00 total) is approved. Ticket REF-88219 issued.",
+    answer="A refund ticket for 30$ has been issued successfully",
     conversation=False
 )''',
             styles,
@@ -113,11 +115,11 @@ structured_response: Answer(
         code_block(
             "Scenario B Trace — Multi-Turn Recovery & Expired Window (user999 -> user126 water_bottle)",
             '''# Turn 1 (thread_id="sess-402") — Invalid username probe
-[0] HumanMessage(content="I am user999, please refund my water bottle.")
-[1] AIMessage(tool_calls=[{"id": "c1", "name": "get_user_purchase_history", "args": {"username": "user999"}}])
-[2] ToolMessage(name="get_user_purchase_history", content="Error: Username 'user999' not found in database.")
+[0] HumanMessage(content="I am user999, I would like a refund for the water_bottle.")
+[1] AIMessage(tool_calls=[{"id": "c1", "name": "get_user_purchase_history", "args": {"user": "user999"}}])
+[2] ToolMessage(name="get_user_purchase_history", content='{"status": "there was no username found"}')
 [3] AIMessage(...) -> structured_response: Answer(
-      answer="Username user999 is invalid. Please provide a valid username to check your purchases.",
+      answer="Username user999 is not valid. Please provide a valid username to check your purchases.",
       conversation=True
     )
 
@@ -125,14 +127,31 @@ structured_response: Answer(
 # Note: Turn 1's 4 messages stay in InMemorySaver; prev_len = 4 isolates ONLY Turn 2's new tool steps!
 [4] HumanMessage(content="Sorry, my username is user126.")
 [5] AIMessage(tool_calls=[
-      {"id": "c2", "name": "get_user_purchase_history", "args": {"username": "user126"}},
+      {"id": "c2", "name": "get_user_purchase_history", "args": {"user": "user126"}},
       {"id": "c3", "name": "get_today_date", "args": {}}
     ])
-[6] ToolMessage(name="get_user_purchase_history", content="[... backpack ($45, 10d ago), water_bottle ($18, 45d ago) ...]")
+[6] ToolMessage(name="get_user_purchase_history",
+                content='{"backpack": {"price": 45, "date": "2026-10-2"}, "water_bottle": {"price": 18, "date": "2026-7-25"}, "lunch_box": {"price": 14, "date": "2026-10-10"}}')
 [7] ToolMessage(name="get_today_date", content="2026-10-15")
-# Notice: Agent stops WITHOUT calling calculate_total_refund_amount or issue_refund_ticket!
+# Notice: Agent stops WITHOUT calling calculate_right_refund or issue_refund_ticket!
 [8] AIMessage(...) -> structured_response: Answer(
-      answer="Your water_bottle was purchased 45 days ago, exceeding our 30-day refund window, so it cannot be refunded.",
+      answer="No refund can be issued for water_bottle because it was purchased on 2026-7-25, outside the 30-day guideline.",
+      conversation=False
+    )''',
+            styles,
+        )
+    )
+
+    story.append(
+        code_block(
+            "Scenario C Trace — Info-Only Purchase History Query (user123: No Refund Issued)",
+            '''[0] HumanMessage(content="I am user123, I would like no refund, I just want to know what I purchased")
+[1] AIMessage(tool_calls=[{"id": "c1", "name": "get_user_purchase_history", "args": {"user": "user123"}}])
+[2] ToolMessage(name="get_user_purchase_history",
+                content='{"book": {"price": 23, "date": "2026-10-5"}, "pen": {"price": 7, "date": "2026-10-3"}}')
+# Policy Rule: Do NOT call get_today_date(), calculate_right_refund(), or issue_refund_ticket()!
+[3] AIMessage(...) -> structured_response: Answer(
+      answer="You purchased a book ($23 on 2026-10-5) and a pen ($7 on 2026-10-3). No refund ticket was issued.",
       conversation=False
     )''',
             styles,
